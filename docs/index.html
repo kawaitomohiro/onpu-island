@@ -606,6 +606,15 @@ img.sil{filter:brightness(0) opacity(.22)}
 }
 /* わかち書きの文は、ことばの とちゅうで 折り返さない（「1拍／半」「ラ／ー」を ふせぐ） */
 .say .bubble,.fcard small,.fcard b,.ncard small,.hero-bubble,.quest small,.nfcard small,.ib-sub,.stg .t small,.prompt,.hintbox{word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
+/* ふっかつの 数字（2026-12-10） */
+.fk-code{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;background:#fff8dc;border:3px solid #ffc531;border-radius:18px;padding:14px 12px;font-family:"BIZ UDPGothic",monospace;font-weight:700;font-size:1.7em;letter-spacing:.08em;line-height:1.2;color:#17456b;user-select:text;-webkit-user-select:text}
+.fk-code.in{font-size:1.35em;min-height:2.6em;align-items:center;margin:10px 0 4px;background:#f1f4fa;border-color:#9aa8bd}
+.fk-code em{font-style:normal;font-size:.7em;color:#8a97ab;letter-spacing:0}
+.fk-code.ng{animation:shake .45s;border-color:#e5484d}
+.fk-msg{min-height:1.5em;text-align:center;color:#c0262b;font-weight:700;font-size:.9em;margin-bottom:6px}
+.kp.fk-kp{gap:8px;max-width:340px}
+.kp.fk-kp button{aspect-ratio:1.7;border-radius:16px;font-size:1.5em}
+.kp.fk-kp .del{font-size:.9em}
 
 </style>
 </head>
@@ -2904,7 +2913,8 @@ function welcomeScreen() {
         h('div', { class: 'row c', style: { marginTop: '16px' } },
           h('button', { class: 'btn big glow', onclick: tap(() => { const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 10); startWith(v || guestName()); }) }, 'ぼうけんに でる！')),
         h('button', { class: 'btn ghost small', style: { marginTop: '12px' }, onclick: tap(() => startWith(guestName())) }, 'なまえなしで はじめる'),
-        h('div', { class: 'muted', style: { fontSize: '.8em', marginTop: '10px' } }, '記録は この端末の中だけに のこるよ'))));
+        h('div', { class: 'muted', style: { fontSize: '.8em', marginTop: '10px' } }, '記録は この端末の中だけに のこるよ'),
+        h('button', { class: 'btn ghost small', id: 'fkWelcomeBtn', style: { marginTop: '8px' }, onclick: tap(() => { const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 10); fkRestore(v || guestName()); }) }, '前の 記録を もどす（ふっかつの 数字）'))));
     scr.appendChild(body);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
   });
@@ -3015,11 +3025,17 @@ function childSettings() {
     draw(); return s;
   };
   const was3d = Store.set.map3d2;
+  const closeSet = () => { const ov = document.querySelector('.ov'); if (ov) ov.remove(); };
   dialog({
     title: 'せってい',
     body: h('div', { style: { display: 'grid', gap: '14px' } },
       h('div', null, h('div', { class: 'h2' }, '文字の 大きさ'), seg('textScale', [[1, 'ふつう'], [1.15, '大きい'], [1.3, 'もっと大きい']])),
-      h('div', null, h('div', { class: 'h2' }, '3Dの 地図'), seg('map3d2', [[true, 'つかう'], [false, 'つかわない']]), h('div', { class: 'muted', style: { fontSize: '.8em' } }, 'ホームの 上に 3Dの 島を 出すよ。動きが おそいときは「つかわない」'))),
+      h('div', null, h('div', { class: 'h2' }, '3Dの 地図'), seg('map3d2', [[true, 'つかう'], [false, 'つかわない']]), h('div', { class: 'muted', style: { fontSize: '.8em' } }, 'ホームの 上に 3Dの 島を 出すよ。動きが おそいときは「つかわない」')),
+      h('div', null, h('div', { class: 'h2' }, 'ふっかつの 数字'),
+        h('div', { class: 'row', style: { gap: '10px', flexWrap: 'wrap' } },
+          h('button', { class: 'btn sun small', id: 'fkShowBtn', onclick: tap(() => { closeSet(); fkShow(); }) }, '数字を 見る'),
+          h('button', { class: 'btn ghost small', id: 'fkInBtn', onclick: tap(() => { closeSet(); fkRestore(); }) }, '数字を 入れて もどす')),
+        h('div', { class: 'muted', style: { fontSize: '.8em' } }, '記録が 消えたときや、ほかの 端末で つづきから できるよ。数字を ノートに 書いて おこう'))),
     buttons: [{ label: 'とじる', value: true, cls: 'ghost' }]
   }).then(() => { if (Store.set.map3d2 !== was3d) homeScreen(); });
 }
@@ -4406,6 +4422,161 @@ function fitWrap(body, wrap) {
   window.__fit = run;
 }
 window.addEventListener('resize', () => { if (window.__fit) window.__fit(); });
+
+/* ===== ふっかつの 数字（2026-12-10 DM「最初からに なった」）=====
+   記録は 端末の中にしか 無いので、端末が 記録を 消すと 最初からに なる。
+   ★・けいけんち・チャレンジの日数・れんぞく正解を 数字に して 見せ、ほかの端末（消えたあとの 同じ端末）で 入れると もどる。
+   どこにも 送らない。名前は 入らない。なかまは ★などから 決まるので、もどしたあとに 自動で そろう。
+   ステージが ふえても 前の数字が 読めるように、ならび順は ここに 固定で 持つ（ふやすときは うしろに 足す） */
+const FK_STAGES = ['1-1', '1-2', '1-3', '1-4', '1-5', '2-1', '2-2', '2-3', '2-4', '2-5', '3-1', '3-2', '3-3', '3-4',
+  '4-1', '4-2', '4-3', '4-4', '4-5', '4-6', '5-1', '5-2', '5-3', '5-4', '5-4b', '5-5', '5-5b', '5-6', '5-7', '5-8',
+  '6-1', '6-2', '6-3', '6-3b', '6-4', '6-5', '6-6', '7-1', '7-2', '7-3', '7-4', '7-5', '8-1', '8-2', '8-3',
+  '9-1', '9-2', '9-3', '9-4', '9-5', '9-6'];
+const FK_VER = 1;
+/* 大きな数を 10進の けたの ならびで 持つ（古い iPad には BigInt が 無い） */
+function fkMulAdd(d, m, a) { // d = d * m + a （d は 下のけたから）
+  let c = a;
+  for (let i = 0; i < d.length; i++) { const v = d[i] * m + c; d[i] = v % 10; c = Math.floor(v / 10); }
+  while (c > 0) { d.push(c % 10); c = Math.floor(c / 10); }
+}
+function fkDivMod(d, m) { // d = floor(d / m)、あまりを 返す
+  let r = 0;
+  for (let i = d.length - 1; i >= 0; i--) { const v = r * 10 + d[i]; d[i] = Math.floor(v / m); r = v % m; }
+  while (d.length > 1 && d[d.length - 1] === 0) d.pop();
+  return r;
+}
+function fkSum(s) { let a = 7; for (let i = 0; i < s.length; i++) a = (a * 31 + (s.charCodeAt(i) - 48) * (i + 3)) % 97; return a; }
+function fkMake(me) {
+  const st = (me && me.stars) || {};
+  let n = 0;
+  FK_STAGES.forEach((id, i) => { if (st[id] > 0) n = i + 1; });
+  const d = [1];
+  for (let i = n - 1; i >= 0; i--) fkMulAdd(d, 4, Math.max(0, Math.min(3, st[FK_STAGES[i]] || 0)));
+  fkMulAdd(d, 16384, Math.min(16383, Math.max(0, Math.floor((me && me.xp) || 0))));
+  fkMulAdd(d, 128, Math.min(127, Object.keys((me && me.days) || {}).length));
+  fkMulAdd(d, 32, Math.min(31, Math.max(0, (me && me.bestCombo) || 0)));
+  fkMulAdd(d, 64, n);
+  fkMulAdd(d, 8, FK_VER);
+  const body = d.slice().reverse().join('');
+  return body + String(fkSum(body)).padStart(2, '0');
+}
+/* 読めなければ null */
+function fkRead(code) {
+  const s = String(code || '').replace(/[^0-9]/g, '');
+  if (s.length < 9 || s.length > 60) return null;
+  const body = s.slice(0, -2);
+  if (body.charAt(0) === '0' || fkSum(body) !== Number(s.slice(-2))) return null;
+  const d = body.split('').reverse().map(Number);
+  if (fkDivMod(d, 8) !== FK_VER) return null;
+  const n = fkDivMod(d, 64);
+  if (n > FK_STAGES.length) return null;
+  const r = { stars: {} };
+  r.combo = fkDivMod(d, 32);
+  r.days = fkDivMod(d, 128);
+  r.xp = fkDivMod(d, 16384);
+  for (let i = 0; i < n; i++) { const v = fkDivMod(d, 4); if (v) r.stars[FK_STAGES[i]] = v; }
+  if (d.length !== 1 || d[0] !== 1) return null;
+  return r;
+}
+/* いまの 記録に 重ねる（多いほうを のこす。へることは ない） */
+function fkApply(me, r) {
+  me.stars = me.stars || {};
+  Object.keys(r.stars).forEach(id => { if ((me.stars[id] || 0) < r.stars[id]) me.stars[id] = r.stars[id]; });
+  me.xp = Math.max(me.xp || 0, r.xp);
+  me.bestCombo = Math.max(me.bestCombo || 0, r.combo);
+  me.days = me.days || {};
+  for (let k = 1; Object.keys(me.days).length < r.days && k <= 127; k++) if (!me.days['fk' + k]) me.days['fk' + k] = 1;
+  me.friends = me.friends || {};
+  FRIENDS.forEach(f => { try { if (!me.friends[f.id] && f.cond(me)) me.friends[f.id] = Date.now(); } catch (e) { } });
+  me.last = Date.now();
+  Store.save();
+}
+const fkGroup = s => s.replace(/(.{4})/g, '$1 ').trim();
+
+/* いまの 数字を 見る */
+function fkShow() {
+  const me = Store.me; if (!me) return;
+  const code = fkMake(me);
+  const box = h('div', { class: 'fk-code', 'aria-label': 'ふっかつの 数字' });
+  fkGroup(code).split(' ').forEach(g => box.appendChild(h('span', null, g)));
+  dialog({
+    title: 'ふっかつの 数字',
+    body: h('div', null,
+      h('div', { class: 'center', style: { marginBottom: '10px' } }, 'この 数字を ノートに 書いて おこう。'),
+      box,
+      h('div', { class: 'muted center', style: { fontSize: '.85em', marginTop: '10px', lineHeight: 1.6 } },
+        `いまの 記録：★${starTotal(me)}こ ・ ${RANKS[rankOf(me.xp || 0)].name}`, h('br'),
+        '記録が 消えたら、この 数字で もどせるよ。', h('br'),
+        '★が ふえると 数字も かわるよ。', h('br'), 'ときどき 書き直してね。')),
+    buttons: [{ label: 'とじる', value: true, cls: 'ghost' }]
+  });
+}
+/* 数字を 入れる（★15 画面の 数字キー）。読めた中身を 返す。やめたら null */
+function fkInput() {
+  return new Promise(res => {
+    let code = '';
+    const disp = h('div', { class: 'fk-code in' });
+    const msg = h('div', { class: 'fk-msg' }, '');
+    const ov = h('div', { class: 'ov' });
+    const draw = () => {
+      disp.innerHTML = '';
+      if (!code) disp.appendChild(h('em', null, '数字を 入れてね'));
+      else fkGroup(code).split(' ').forEach(g => disp.appendChild(h('span', null, g)));
+      okBtn.disabled = code.length < 9; okBtn.style.opacity = code.length < 9 ? .4 : 1;
+    };
+    const close = v => { ov.remove(); document.removeEventListener('keydown', onKey); res(v); };
+    const submit = () => {
+      if (code.length < 9) return;
+      const r = fkRead(code);
+      if (r) { close(r); return; }
+      msg.textContent = '数字が ちがうみたい。ノートと くらべて、ちがう所を 直してね。';
+      disp.classList.remove('ng'); void disp.offsetWidth; disp.classList.add('ng');
+    };
+    const calm = () => { msg.textContent = ''; disp.classList.remove('ng'); };
+    const add = d => { if (code.length < 60) { code += d; calm(); draw(); } };
+    const del = () => { code = code.slice(0, -1); calm(); draw(); };
+    const onKey = e => {
+      if (/^[0-9]$/.test(e.key)) add(e.key);
+      else if (e.key === 'Backspace') del();
+      else if (e.key === 'Enter') submit();
+      else if (e.key === 'Escape') close(null);
+    };
+    const kp = h('div', { class: 'kp fk-kp' });
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach(d => kp.appendChild(h('button', { onclick: () => add(d) }, d)));
+    kp.appendChild(h('button', { class: 'del', onclick: () => close(null) }, 'やめる'));
+    kp.appendChild(h('button', { onclick: () => add('0') }, '0'));
+    kp.appendChild(h('button', { class: 'del', 'aria-label': '1つけす', onclick: del }, '⌫'));
+    const okBtn = h('button', { class: 'btn grape', style: { width: '100%', marginTop: '12px' }, onclick: submit }, '決定');
+    ov.appendChild(h('div', { class: 'dlg', style: { maxWidth: '420px' } },
+      h('div', { class: 'h2 center' }, 'ふっかつの 数字を 入れる'),
+      disp, msg, kp, okBtn));
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov);
+    draw();
+  });
+}
+/* 数字を 入れて もどす。newName が あれば あたらしい 人を 作って そこへ もどす（はじめの 画面から） */
+async function fkRestore(newName) {
+  const r = await fkInput();
+  if (!r) return false;
+  if (newName != null) Store.addProfile(newName);
+  const me = Store.me; if (!me) return false;
+  const before = starTotal(me);
+  fkApply(me, r);
+  me.pending = [];
+  Store.data.art2Seen = 1; // 「島が 新しく なったよ」は 出さない（もどった 知らせと かさなる）
+  Store.save();
+  homeScreen();
+  const nf = FRIENDS.filter(f => me.friends && me.friends[f.id]).length;
+  const same = newName == null && starTotal(me) === before;
+  dialog({
+    art: guideSvg().replace('<svg ', '<svg width="130" class="bob" '),
+    title: same ? 'いまの 記録と 同じか、いまの ほうが 多いよ' : '記録が もどったよ！',
+    text: `★${starTotal(me)}こ ・ ${RANKS[rankOf(me.xp || 0)].name}\nなかま ${nf}ひき`,
+    buttons: [{ label: 'つづきから！', value: true, cls: 'sun big' }]
+  });
+  return true;
+}
 
 /* ===== 先生の画面 ===== */
 async function teacherLogin() {
