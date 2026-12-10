@@ -388,7 +388,7 @@ input{font-family:var(--fb);font-size:inherit}
 .quest .go{flex:0 0 auto;background:linear-gradient(180deg,#ff6b6b,#e63950);color:#fff;font-family:var(--fj);font-weight:900;border-radius:99px;padding:.35em 1em;box-shadow:0 4px 0 #b3203a}
 .quest.done .go{background:var(--ok);box-shadow:0 4px 0 var(--ok-d)}
 .glowsoft{animation:islGlow 1.8s ease-in-out infinite}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1}
+.tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;flex:1}
 .tile{background:#fff;border-radius:24px;box-shadow:var(--shadow);padding:12px 10px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:4px solid #fff;transition:transform .1s}
 .tile:active{transform:scale(.97)}
 .tile b{font-family:var(--fj);font-weight:900;font-size:1.05em}
@@ -616,6 +616,16 @@ img.sil{filter:brightness(0) opacity(.22)}
 .kp.fk-kp button{aspect-ratio:1.7;border-radius:16px;font-size:1.5em}
 .kp.fk-kp .del{font-size:.9em}
 @media (max-height:640px){.kp.fk-kp button{aspect-ratio:2.3;font-size:1.3em}.fk-code.in{font-size:1.15em;min-height:2.2em;padding:8px 10px;margin:6px 0 2px}.fk-msg{font-size:.8em;margin-bottom:2px}}
+
+/* ホームの ふっかつの数字の 入口 */
+.fkcard{box-sizing:border-box;min-width:0;max-width:100%;display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border-radius:24px;box-shadow:var(--shadow);border:4px solid #fff;padding:10px 14px;transition:transform .1s}
+.fkcard:active{transform:scale(.98)}
+.fkcard .fkic{flex:0 0 auto;width:52px;height:52px;border-radius:16px;background:linear-gradient(180deg,#5fb6f2,#2f86d6);display:flex;align-items:center;justify-content:center}
+.fkcard .fkic svg{width:32px;height:32px}
+.fkcard .nt{flex:1;min-width:0}
+.fkcard b{display:block;font-family:var(--fj);font-weight:900;font-size:1.05em;color:#24527a}
+.fkcard small{display:block;font-size:.8em;color:var(--ink2);line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.fkcard .go{flex:0 0 auto;background:linear-gradient(180deg,#5fb6f2,#2f86d6);color:#fff;font-family:var(--fj);font-weight:900;border-radius:99px;padding:.3em .9em;box-shadow:0 4px 0 #1d63a8}
 
 </style>
 </head>
@@ -2969,6 +2979,11 @@ function homeScreen() {
       h('button', { class: 'tile', onclick: tap(() => { const el = scr.querySelector('.route'); el && el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }) },
         h('div', { class: 'tstack' }, ['isl_i1', 'isl_i4', 'isl_i8'].map(n => h('img', { src: artUrl(n), alt: '' }))),
         h('b', null, '島の 地図'), h('small', null, ISLANDS.length + 'つの 島')));
+    // ふっかつの数字：ホームから すぐ 見られる 入口（まだ 見ていない子には やさしく 光らせる）
+    const fkcard = h('button', { class: 'fkcard' + (total > 0 && !(me && me.fkSeen) ? ' glowsoft' : ''), id: 'fkHomeBtn', onclick: tap(fkShow) },
+      h('span', { class: 'fkic', html: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="4.2"/><path d="M12.2 12H21M17 12v3.4M20.4 12v2.4"/></svg>' }),
+      h('div', { class: 'nt' }, h('b', null, 'ふっかつの 数字'), h('small', null, 'ノートに 書くと 消えた 記録を もどせるよ')),
+      h('span', { class: 'go' }, '見る'));
     // 島の地図：島の絵を 道で つないだ すごろく
     const map = h('div', { class: 'route' });
     ISLANDS.forEach((isl, idx) => {
@@ -2991,7 +3006,7 @@ function homeScreen() {
     const wrap = h('div', { class: 'wrap', style: { maxWidth: '1200px' } });
     const world = use3d ? h('div', { class: 'world' }, h('div', { class: 'hint3d' }, '島を タップ！ ゆびで うごかすと 見まわせるよ')) : null;
     wrap.append(...[
-      h('div', { class: 'homegrid' }, hero, h('div', { class: 'side' }, quest, nextfr, tiles)),
+      h('div', { class: 'homegrid' }, hero, h('div', { class: 'side' }, quest, nextfr, tiles, fkcard)),
       world ? h('div', { class: 'sechd' }, h('b', null, '3Dの 島'), h('small', null, 'ゆびで まわせるよ')) : null,
       world,
       h('div', { class: 'sechd' }, h('b', null, '島の 地図'), h('small', null, `★ ${total}`)),
@@ -4498,6 +4513,7 @@ const fkGroup = s => s.replace(/(.{4})/g, '$1 ').trim();
 function fkShow() {
   const me = Store.me; if (!me) return;
   const code = fkMake(me);
+  if (!me.fkSeen) { me.fkSeen = 1; Store.save(); const hb = document.getElementById('fkHomeBtn'); if (hb) hb.classList.remove('glowsoft'); }
   const box = h('div', { class: 'fk-code', 'aria-label': 'ふっかつの 数字' });
   fkGroup(code).split(' ').forEach(g => box.appendChild(h('span', null, g)));
   dialog({
